@@ -112,5 +112,10 @@ func _init() -> void:
 				break
 			await create_timer(4.0).timeout
 		check(ouverte, "une main est restée ouverte pour l'essai")
+	# R-030 : après un redémarrage, un geste pensé devant l'écran d'avant ne se fait pas à l'aveugle.
+	for g in [{"geste": "touche", "touche": "E"}, {"geste": "cliquer", "quoi": "b3"}, {"geste": "aller", "vers": "z1"}]:
+		check(P.geste_aveugle(g), "geste qui vise l'écran : %s" % str(g))
+	for g in [{"geste": "regarder"}, {"geste": "aller", "vers": "Josiane"}, {"geste": "dire", "texte": "bonjour"}]:
+		check(not P.geste_aveugle(g), "geste qui se fait partout : %s" % str(g))
 	print("%d échec(s)" % fails)
 	quit(1 if fails else 0)

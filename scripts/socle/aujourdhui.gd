@@ -137,7 +137,9 @@ static func tactique(f: Node, club: String) -> Dictionary:
 	out.mentalite = str(FootMatch.MENTALITES.get(str(d.get("mentalite", "equilibree")), FootMatch.MENTALITES.equilibree).nom)
 	out.pressing = str(FootMatch.PRESSINGS.get(str(d.get("pressing", "normal")), FootMatch.PRESSINGS.normal).nom)
 	# Le onze : celui qui est posé, complété par l'équipe type de l'adjoint là où rien ne l'est.
-	var e: Dictionary = f.effectif(club, f.saison)
+	# L'effectif de la journée, renforts du mercato compris : celui de la saison seule ne les a pas, et une recrue
+	# posée au bureau cédait sa place à l'équipe type (remontée R-031).
+	var e: Dictionary = f.effectif(club, int(r.s), int(r.j)) if not r.is_empty() else f.effectif(club, f.saison)
 	var voulu: Array = d.get("compo", [])
 	var onze: Array = FootMatch.compo_auto(e.keys(), e, formation, voulu.map(func(x): return str(x) if e.has(str(x)) else null)) if voulu.size() == 11 \
 		else FootMatch.compo_auto(e.keys(), e, formation)

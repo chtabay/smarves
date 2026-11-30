@@ -38,6 +38,10 @@ var _vue_de := ""
 ## redémarrage les effaçait. Elles se gardent dans son dossier de partie (user://), que la tâche reprend.
 const DETTES := "user://pilote_dettes.json"
 var _dettes_ecrites := ""
+## Vrai dès que ce jeu a montré une vue à l'assistant. Avant, un geste qui vise l'écran (une touche, un clic,
+## une zone par son numéro) a été pensé devant l'écran d'un autre jeu : celui qu'un relais de la tâche vient
+## de remplacer, ou celui d'avant un redémarrage. Ce jeu-ci s'ouvre sur la place : il ne le fait pas (R-030).
+var _vue_montree := false
 
 
 func _ready() -> void:
@@ -105,7 +109,12 @@ func _boucle() -> void:
 			continue
 		_dernier = int(r.get("n", _dernier + 1))
 		_en_marche = true
-		var res: Dictionary = await get_parent().geste(r.geste)
+		var res: Dictionary
+		if not _vue_montree and get_parent().geste_aveugle(r.geste):
+			res = {"ok": false, "dit": "Le jeu vient de redémarrer et s'ouvre sur la place de Smarves : ce geste visait l'écran d'avant, il n'a pas été fait. Regarde où tu es, puis refais-le."}
+			res["vue"] = get_parent().vue()
+		else:
+			res = await get_parent().geste(r.geste)
 		_en_marche = false
 		var corps := {"n": _dernier, "resultat": res, "paroles": get_parent().paroles.duplicate()}
 		get_parent().paroles.clear()
@@ -122,6 +131,7 @@ func _boucle() -> void:
 		var poche_envoyee := Game.credits + engage
 		var gains_envoyes := Game.won
 		var v := await _appeler("pilote_vue", corps)
+		_vue_montree = true
 		if v.has("solde"):
 			# Le solde du serveur fait foi : un mouvement refusé repart de la poche. Ce que le jeu a versé
 			# pendant l'appel (une prime qui tombe à la sortie d'une épreuve) n'est pas encore au serveur :
