@@ -604,10 +604,13 @@ func _panneau_seul() -> Control:
 func _boutons(dans: Node = null) -> Array:
 	var out := []
 	var ecran := get_viewport().get_visible_rect()
+	var dessus := _fonds()
 	for r in _racines():
 		for b in r.find_children("*", "BaseButton", true, false):
 			var bt := b as BaseButton
 			if not bt.is_visible_in_tree() or bt.disabled or not ecran.intersects(bt.get_global_rect()):
+				continue
+			if _sous_un_fond(bt, dessus):
 				continue
 			if dans != null and not dans.is_ancestor_of(bt):
 				continue
@@ -647,16 +650,69 @@ func _boutons(dans: Node = null) -> Array:
 	return out
 
 
+## Les fonds des calques à l'écran : [calque, rectangle], le plus extérieur de chaque panneau qui arrête la
+## souris. Un panneau d'un calque plus haut (le carnet, layer 40) cache ce qui est dessous (le bureau du club) :
+## ses boutons ne se voient plus, et un clic à leur place tombait sur le carnet (remontées R-029, R-031).
+func _fonds() -> Array:
+	var out := []
+	for r in _racines():
+		var calques: Array = r.find_children("*", "CanvasLayer", true, false)
+		if r is CanvasLayer:
+			calques.push_front(r)
+		for cl in calques:
+			if not (cl as CanvasLayer).visible:
+				continue
+			for c in (cl as Node).get_children():
+				_fonds_de(c, (cl as CanvasLayer).layer, out)
+	return out
+
+
+func _fonds_de(n: Node, couche: int, out: Array) -> void:
+	if n is CanvasLayer or not (n is Control):
+		return
+	var c := n as Control
+	if not c.is_visible_in_tree():
+		return
+	if (c is Panel or c is PanelContainer or c is ColorRect or c is TextureRect) and c.mouse_filter == Control.MOUSE_FILTER_STOP:
+		out.append([couche, c.get_global_rect()])
+		return
+	for k in c.get_children():
+		_fonds_de(k, couche, out)
+
+
+func _couche_de(n: Node) -> int:
+	var p := n.get_parent()
+	while p != null:
+		if p is CanvasLayer:
+			return (p as CanvasLayer).layer
+		p = p.get_parent()
+	return 0
+
+
+func _sous_un_fond(c: Control, fonds: Array) -> bool:
+	if fonds.is_empty():
+		return false
+	var couche := _couche_de(c)
+	var at := c.get_global_rect().get_center()
+	for f in fonds:
+		if int(f[0]) > couche and (f[1] as Rect2).has_point(at):
+			return true
+	return false
+
+
 ## Les champs à l'écran où l'on peut écrire : leur invite (le texte grisé), et ce qui y est déjà écrit.
 func _champs() -> Array:
 	var out := []
 	var ecran := get_viewport().get_visible_rect()
+	var dessus := _fonds()
 	for r in _racines():
 		for n in r.find_children("*", "Control", true, false):
 			if not (n is LineEdit or n is TextEdit):
 				continue
 			var c := n as Control
 			if not c.is_visible_in_tree() or not bool(c.get("editable")) or not ecran.intersects(c.get_global_rect()):
+				continue
+			if _sous_un_fond(c, dessus):
 				continue
 			var id := "f%d" % (out.size() + 1)
 			_reperes[id] = c
@@ -787,6 +843,15 @@ func _opacite(c: CanvasItem) -> float:
 # --- Les gestes -----------------------------------------------------------------------------------
 
 ## Fait un geste et rend {ok, dit}, puis la vue qui suit (vue). Les repères sont ceux de la dernière vue.
+## Vrai pour un geste qui vise ce qui est à l'écran : une touche, un clic, une saisie, ou une zone, une chose,
+## un bouton par son numéro (z3, o2, b5). Il n'a de sens que devant la vue où l'assistant l'a pensé.
+func geste_aveugle(g: Dictionary) -> bool:
+	var quoi := str(g.get("geste", ""))
+	if quoi in ["touche", "cliquer", "ecrire"]:
+		return true
+	return quoi == "aller" and RegEx.create_from_string("^[a-z]\\d+$").search(str(g.get("vers", "")).strip_edges().to_lower()) != null
+
+
 func geste(g: Dictionary) -> Dictionary:
 	# Personne ne regarde l'écran entre deux gestes : il ne se dessine que pour l'image (le rendu
 	# logiciel d'une image coûte plus que tout le reste du jeu, et la marche en prendrait du retard).
