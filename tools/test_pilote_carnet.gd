@@ -2,7 +2,7 @@ extends SceneTree
 ## Le carnet ouvert par-dessus le bureau du club (remontée R-031, 29/11) : seuls ses boutons se voient.
 ## godot --headless --path . -s tools/test_pilote_carnet.gd
 ## Ceux du bureau, dessous, ne sont plus dans la liste : un clic par numéro allait à l'un d'eux, et tombait
-## sur le carnet à sa place (un autre message, puis « Mes clubs »).
+## sur le carnet à sa place (un autre message, puis « Mes clubs »). Et le clic aux coordonnées (R-032).
 
 const TMP := "user://test_pilote_carnet/"
 
@@ -98,6 +98,22 @@ func _lancer() -> void:
 	for l in tac.lignes:
 		noms.append_array(l[1])
 	check("Recrue" in noms, "le carnet montre le onze validé, recrue comprise (%s)" % ", ".join(noms))
+	# R-032 : le clic du pilote se donne dans les coordonnées de l'écran du jeu (1600×900), pas dans celles
+	# de la fenêtre (1024×576 sur la tâche) : il tombait plus bas et plus à droite, sur un autre bouton.
+	var calque := CanvasLayer.new()
+	calque.layer = 60
+	root.add_child(calque)
+	var cible := Button.new()
+	cible.text = "Cible"
+	cible.position = Vector2(300, 500)
+	cible.size = Vector2(200, 40)
+	calque.add_child(cible)
+	await process_frame
+	var recu := [false]
+	cible.pressed.connect(func(): recu[0] = true)
+	await P._clic(cible.get_global_rect().get_center())
+	check(recu[0], "le clic aux coordonnées du bouton arrive à ce bouton")
+	calque.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
 	print("\n%d échec(s)" % fails)
 	quit(1 if fails > 0 else 0)
