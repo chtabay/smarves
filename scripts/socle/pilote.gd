@@ -1668,17 +1668,20 @@ func _sous_le_doigt(b: Control) -> bool:
 	return true
 
 
+## Un clic de souris en at, dans les coordonnées de l'écran du jeu (1600×900, celles de get_global_rect) :
+## la fenêtre de la tâche fait 1024×576, et un clic donné en coordonnées de fenêtre tombait plus bas et plus
+## à droite, sur un autre bouton (remontée R-032 : « Mes clubs » rouvrait un message).
 func _clic(at: Vector2) -> void:
 	var vp := get_viewport()
 	var m := InputEventMouseMotion.new()
 	m.position = at
 	m.global_position = at
-	vp.push_input(m)
+	vp.push_input(m, true)
 	for appui in [true, false]:
 		var e := InputEventMouseButton.new()
 		e.button_index = MOUSE_BUTTON_LEFT
 		e.position = at
 		e.global_position = at
 		e.pressed = appui
-		vp.push_input(e)
+		vp.push_input(e, true)
 		await get_tree().process_frame
